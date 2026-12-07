@@ -8,6 +8,7 @@ BOUNDARY_INCLUSIVE = True   # D7: a refund exactly on day `refund_days` counts a
 LLM_UNDERSTANDING_TIMEOUT_SECONDS = 15
 REPEAT_THRESHOLD = 3                    # D14
 USE_LLM_UNDERSTANDING_DEFAULT = True    # orchestrator-level default; can be forced False for no-model floor
+USE_LAYA_BACKEND_DEFAULT = False        # set True only if Phase 4b comparison shows a measured gain
 
 # Phase 5: handoff categories, priorities, and D-flags
 HANDOFF_CATEGORIES = (

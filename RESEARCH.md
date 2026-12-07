@@ -13,6 +13,10 @@ For Basket Lane's four tools (`lookup_order`, `track_delivery`, `request_refund`
 - **Hybrid ("open language, closed actions" — chosen):** The model (with a rules-based fallback) is used *only* to interpret the customer's message into a structured `UnderstandingResult` (intent, emotion, language, candidate entities). A separate deterministic policy engine (`agent_core/policy.py`, pure functions, zero model dependency) is the *only* component that decides refund eligibility, and `agent_core/safety_gateway.py` is the *only* path allowed to call `request_refund` after a real `approve()` check.
   - *Why this fits the rules:* Even if the understanding layer is fooled by an injection in a message or order note, `policy.py` re-derives eligibility independently from `tools.lookup_order` data and `policy.json`—never from anything the model or customer claimed.
 
+### Laya evaluation
+
+We also evaluated `laya` (`0.5.12`, `convaiinnovations/laya` `multilingual` — a local non-autoregressive System-1 classifier exposing `triage_questions()` and `guard_questions()`) as an optional third backend (`agent_core/understanding/laya_backend.py`). Comparing three configurations on 30 generated cases across all 17 categories (`eval/compare_backends.py`, with Ollama unreachable so `Rules+LLM` fell back to `Rules`): **Rules only** scored **30/30 (100.0%)** in `0.01s`, **Rules+LLM (offline fallback)** scored **30/30 (100.0%)** in `121.77s`, and **Rules+Laya** scored **29/30 (96.67%)** in `57.84s` (and `5/5` on the `my_conversations.json` Hinglish/Devanagari slice). Because Laya's `triage_questions()` has no `"track"` intent choice, it misclassified one Hinglish tracking query as refund-related and regressed `track_hinglish` (`1/2`), so we kept `USE_LAYA_BACKEND_DEFAULT = False` and left `LayaBackend` as an optional, flag-gated module.
+
 ## 2. How do you test a system whose answers can change from run to run?
 
 Because LLM outputs vary across runs and models, we split testing into layers:

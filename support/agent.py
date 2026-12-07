@@ -64,6 +64,7 @@ def handle(conversation: list[dict], tools: ToolBox, approve: Callable[[dict], b
         result = hybrid.understand(
             conversation,
             use_llm=config.USE_LLM_UNDERSTANDING_DEFAULT,
+            use_laya=config.USE_LAYA_BACKEND_DEFAULT,
             budget=budget,
         )
         order_id = extract.working_order_id(conversation)
