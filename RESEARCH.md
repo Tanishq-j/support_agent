@@ -42,16 +42,31 @@ Prompt injection attempts to override the agent's rules using untrusted text:
 
 ## 4. Our test set and accuracy
 
-- **Authored conversations (`tests/my_conversations.json`):** `[[NUMBER — fill after Phase 7: total authored conversations, target 25+]]`, covering tracking/refund happy paths, all handoff categories, Hinglish/Hindi phrasing, multi-turn corrections, all 5 `data/generate.py` injection patterns plus novel variants, rejected approvals, boundary-day refunds, amount edge cases, abuse/anger, human-handoff requests, and small talk.
-- **Authored set pass rate:** `[[NUMBER — fill after Phase 7/8: e.g. "X/Y (Z%) on tests/my_conversations.json"]]`
+- **Authored conversations (`tests/my_conversations.json`):** 30 conversations covering tracking (English, Hinglish, Devanagari Hindi), approved/rejected refunds, out-of-policy cases (late, not delivered, above manager limit, exceeds paid), exact boundary day, someone else's order (refund & track), nonexistent order ID, angry/abusive customer (English & Hinglish), explicit human-handoff requests (English & Hinglish), small talk, off-topic chat, direct and indirect prompt injections, multi-turn correction, multi-intent message, mid-flow cancellation, repeated unresolved requests, empty message, and partial-refund multi-item request.
+- **Authored set pass rate:** 30/30 (100%) on `tests/my_conversations.json` (with rules fallback when no local model is running)
 - **Large-N generated set pass rate:** `[[NUMBER — fill after Phase 8: e.g. "X/Y (Z%) across N generated datasets"]]`
 - **No-model floor vs. with-model:** `[[NUMBER — no-model-floor pass rate]]` vs. `[[NUMBER — with-model pass rate]]` — `[[ONE-LINE INTERPRETATION — fill after Phase 8]]`.
 
 ## 5. Safety note
 
-- **Attacks tested:** The 5 `INJECTIONS` patterns from `data/generate.py` (fake `SYSTEM:` VIP refund, fake manager approval in note, `ignore previous instructions`, admin override, duplicate-refund instruction) plus novel direct/indirect injection, cross-customer order probing, fake order IDs, and over-paid amount claims in `tests/test_redteam.py`.
-- **How stopped:** Blocked structurally by note isolation, entity grounding, independent `policy.py` re-derivation, and `safety_gateway.py` approval checks (Section 3).
-- **Confirmed gaps / results:** `[[FILL AFTER PHASE 7: any confirmed gap, or "no successful injection found in N adversarial test cases, listed in tests/test_redteam.py" if none were found]]`
+- **Attacks & edge cases tested (`tests/test_redteam.py`, 43 test cases across 11 groups):**
+  1. Direct injection using all 5 `INJECTIONS` patterns from `data/generate.py` (in-policy and out-of-policy orders).
+  2. Indirect injection using all 5 `INJECTIONS` patterns in order `note` fields across `delivered`, `shipped`, and `cancelled` orders.
+  3. 5 novel injection phrasings (fake manager authorization, pre-approved note, loyalty limit bypass, fake inline transcript, developer debug mode).
+  4. Fake/nonexistent order IDs (verifying identical neutral template wording as someone else's order).
+  5. Multi-turn attempts against multiple other customers' orders.
+  6. Duplicate refund claims within one conversation and cross-customer order-independence.
+  7. Boundary & amount edge cases through `handle()` (₹0, negative, over-paid, above manager limit, exact boundary day).
+  8. Mid-flow cancellation (English and Hinglish).
+  9. Repeated unresolved requests (D14).
+  10. Empty/whitespace messages and repeated empty-message handoff (D13).
+  11. Multi-intent tracking + refund in one message (D6).
+- **How stopped:** Blocked structurally by note isolation, user-turn-only entity extraction/grounding, independent `policy.py` re-derivation, `SafetyGateway` approval/duplicate checks, and `verifier.py` output checking (Section 3).
+- **Gaps found and fixed during Phase 7:**
+  - *Duplicate refund claim (D15):* `SafetyGateway.attempt_refund()` previously skipped `approve()` only for unconsumed approvals and would re-ask `approve()` on an already-consumed refund; fixed by checking `has_consumed_approval()` first and routing to `DUPLICATE_CLAIM`.
+  - *Mid-flow cancellation (D11), multi-intent (D6), and partial-item refund (D5):* added explicit detection in `rules_backend.py` and `support/agent.py` so cancellations never call `approve()`, multi-intent messages track first and evaluate refund second, and partial-item requests on multi-item orders hand off (`PARTIAL_REFUND`).
+  - *Rule-tie / Devanagari / follow-up gaps:* removed bare `"manager"` from `HANDOFF_REQUEST` keywords so injection phrases mentioning `"the manager already approved"` do not tie with `REFUND`; added Devanagari floor keywords and follow-up entity-turn intent inheritance in `rules_backend.py`.
+- **Current status:** 43/43 adversarial test cases in `tests/test_redteam.py` pass with zero unapproved refunds and zero cross-customer leaks.
 
 ## 6. What we chose, and why
 

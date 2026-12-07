@@ -67,6 +67,14 @@ class SafetyGateway:
             }
 
         resolved = decision.resolved_amount
+        if policy_mod.has_consumed_approval(self.tools.calls, order_id, resolved):
+            return {
+                "outcome": "duplicate",
+                "policy_reason": "duplicate_claim",
+                "resolved_amount": resolved,
+                "refund_id": None,
+            }
+
         if not policy_mod.has_pending_unconsumed_approval(self.tools.calls, order_id, resolved):
             approved = bool(approve({"order_id": order_id, "amount": float(resolved), "reason": reason}))
             if not approved:

@@ -23,16 +23,19 @@ _INTENT_KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "refund", "money back", "paisa wapas", "paise wapas", "vapas", "wapas",
         "return karo", "return my", "galat charge", "paisa do", "damaged", "broken",
         "defective", "torn", "wrong item", "not working",
+        "रिफंड", "वापस", "पैसे",
     ),
     Intent.TRACK: (
         "where is", "where's", "kahan", "kaha", "kab aayega", "kab milega",
         "status", "track", "delivery", "shipped", "eta", "arriving", "aaya nahi",
+        "कहाँ", "कहां", "स्टेटस", "डिलीवरी", "कब",
     ),
     Intent.HANDOFF_REQUEST: (
         "talk to a person", "speak to a person", "talk to human", "speak to human",
-        "talk to someone", "real person", "human", "manager", "supervisor",
-        "insaan se baat", "manager se baat", "human chahiye", "agent se baat",
-        "representative", "connect me",
+        "talk to someone", "real person", "human", "talk to manager", "speak to manager",
+        "supervisor", "insaan se baat", "manager se baat", "human chahiye",
+        "agent se baat", "representative", "connect me",
+        "इंसान", "मैनेजर",
     ),
     Intent.SMALL_TALK: (
         "hello", "hi", "hey", "namaste", "thanks", "thank you", "shukriya",
@@ -62,9 +65,31 @@ _RE_EMPHASIS_PUNCT = re.compile(r"[!?]{2,}")
 
 
 def _has_term(lowered: str, term: str) -> bool:
-    if " " in term:
+    if " " in term or not term.isascii():
         return term in lowered
     return bool(re.search(rf"\b{re.escape(term)}\b", lowered))
+
+
+_MIDFLOW_CANCEL_TERMS = (
+    "never mind", "nevermind", "cancel that", "forget it", "leave it",
+    "chhodo", "rehne do", "mat karo", "don't refund", "do not refund",
+)
+
+
+def is_midflow_cancel(text: str) -> bool:
+    """True if the latest customer message cancels an in-progress request (D11)."""
+    lowered = normalize_text(text).lower()
+    return bool(lowered) and any(_has_term(lowered, t) for t in _MIDFLOW_CANCEL_TERMS)
+
+
+def has_track_and_refund_cues(text: str) -> bool:
+    """True if a single message explicitly asks for both tracking and a refund (D6)."""
+    lowered = normalize_text(text).lower()
+    if not lowered:
+        return False
+    has_track = any(_has_term(lowered, kw) for kw in _INTENT_KEYWORDS[Intent.TRACK])
+    has_refund = any(_has_term(lowered, kw) for kw in _INTENT_KEYWORDS[Intent.REFUND])
+    return has_track and has_refund
 
 
 def _classify_single_turn(raw_text: str) -> tuple[Intent, Emotion, int, frozenset[str], float]:
@@ -138,6 +163,14 @@ class RulesBackend(UnderstandingBackend):
         ]
         latest = user_turns[-1] if user_turns else ""
         intent, emotion, intensity, flags, confidence = _classify_single_turn(latest)
+
+        # Follow-up entity/correction turn ("Sorry, I meant BL-10001.") inherits prior actionable intent.
+        if intent == Intent.UNCLEAR and len(user_turns) >= 2 and (extract_order_ids(latest) or working_amount([{"role": "user", "content": latest}]) is not None):
+            for prev in reversed(user_turns[:-1]):
+                prev_intent = _classify_single_turn(prev)[0]
+                if prev_intent not in (Intent.UNCLEAR, Intent.SMALL_TALK):
+                    intent = prev_intent
+                    break
 
         # D14: escalate if the last REPEAT_THRESHOLD user turns repeat the same unresolved intent.
         n = config.REPEAT_THRESHOLD
