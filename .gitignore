@@ -1,0 +1,35 @@
+data/orders.json
+data/policy.json
+__pycache__/
+.pytest_cache/
+.env
+
+# --- additions for our implementation, on top of the assignment-provided entries above ---
+
+# python
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# large/local evaluation artifacts (Phase 8) — not deliverables
+eval/generated/
+eval/*.jsonl
+eval/*.log
+
+# local app runtime data (Phase 9) — demo-only, never a graded dependency
+app/*.db
+app/*.sqlite3
+
+# OS/editor cruft
+.DS_Store
+.idea/
+.vscode/
+
+# planning documents — working documents for this project's instructions only,
+# never part of the delivered repository
+plan/
+00-MASTER-PLAN.md
+PHASE-*.md
+0[0-9]-PHASE*.md
+PROGRESS-REPORT-*.md
