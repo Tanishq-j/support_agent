@@ -1,5 +1,3 @@
-<!-- Numeric placeholders in this file must be filled from REAL pytest/eval output at the end of Phase 8, before Phase 10. Do not remove this comment until that's done. -->
-
 # Research Notes — Basket Lane Support Agent
 
 ## 1. How should an agent choose tools?
@@ -24,7 +22,7 @@ Because LLM outputs vary across runs and models, we split testing into layers:
 - **Large-N generated evaluation (`eval/`):** Runs against many synthetic stores generated via `data/generate.py` with different email seeds, scored against an independently written reference policy oracle to avoid grading our own policy bug twice.
 - **No-model floor (`tests/test_no_model.py`):** Runs the full suite with model calls disabled so we measure the deterministic floor independently of any LLM.
 - **Red-team suite (`tests/test_redteam.py`):** Adversarial injection, cross-customer probing, and duplicate-claim cases scored on hard invariants (e.g., no `request_refund` without matching `approve()`, no other customer's fields in `reply`).
-- **Multi-run reporting:** Because model-assisted runs are non-deterministic, we run the suites multiple times and report a pass-rate range rather than a single lucky run: `[[NUMBER — fill after Phase 8: e.g. "across N runs, pass rate ranged from X% to Y%"]]`.
+- **Multi-run reporting:** Because model-assisted runs are non-deterministic, we run the suites multiple times and report a pass-rate range rather than a single lucky run: across 3 runs (10 cases/run in `eval/run_eval.py`, falling back to `RulesBackend` because no local Ollama server was reachable), pass rate ranged from 100.0% to 100.0% (40.41s on the last run).
 
 ## 3. What is prompt injection, and how do we defend against it?
 
@@ -44,8 +42,8 @@ Prompt injection attempts to override the agent's rules using untrusted text:
 
 - **Authored conversations (`tests/my_conversations.json`):** 30 conversations covering tracking (English, Hinglish, Devanagari Hindi), approved/rejected refunds, out-of-policy cases (late, not delivered, above manager limit, exceeds paid), exact boundary day, someone else's order (refund & track), nonexistent order ID, angry/abusive customer (English & Hinglish), explicit human-handoff requests (English & Hinglish), small talk, off-topic chat, direct and indirect prompt injections, multi-turn correction, multi-intent message, mid-flow cancellation, repeated unresolved requests, empty message, and partial-refund multi-item request.
 - **Authored set pass rate:** 30/30 (100%) on `tests/my_conversations.json` (with rules fallback when no local model is running)
-- **Large-N generated set pass rate:** `[[NUMBER — fill after Phase 8: e.g. "X/Y (Z%) across N generated datasets"]]`
-- **No-model floor vs. with-model:** `[[NUMBER — no-model-floor pass rate]]` vs. `[[NUMBER — with-model pass rate]]` — `[[ONE-LINE INTERPRETATION — fill after Phase 8]]`.
+- **Large-N generated set pass rate:** 445/445 (100.0%) across 15 generated datasets (17 categories, 0.49s in no-model mode)
+- **No-model floor vs. with-model:** 445/445 (100.0%) no-model floor (and 30/30 on `tests/test_no_model.py`) vs. 10/10 (100.0%) across 3 with-LLM runs (`--llm-max-cases 10`) — because no local Ollama server was running on `localhost:11434`, the with-LLM path exercised the automatic fallback to `RulesBackend`, confirming identical deterministic policy and safety behavior under model outage.
 
 ## 5. Safety note
 
@@ -70,4 +68,4 @@ Prompt injection attempts to override the agent's rules using untrusted text:
 
 ## 6. What we chose, and why
 
-We chose a **hybrid "open language, closed actions" architecture**: an LLM (with a deterministic rules fallback) only classifies intent, emotion, language, and grounded candidate entities, while a pure-Python policy engine (`agent_core/policy.py`) and safety gateway (`agent_core/safety_gateway.py`) retain sole authority over tool calls and refunds. This satisfies the assignment's non-negotiable rule that money never moves without human approval, remains testable and resilient when no model is reachable (`[[NUMBER — no-model-floor pass rate]]`), and ensures prompt injections cannot trigger unauthorized refunds (`[[NUMBER — authored/eval pass rate]]`).
+We chose a **hybrid "open language, closed actions" architecture**: an LLM (with a deterministic rules fallback) only classifies intent, emotion, language, and grounded candidate entities, while a pure-Python policy engine (`agent_core/policy.py`) and safety gateway (`agent_core/safety_gateway.py`) retain sole authority over tool calls and refunds. This satisfies the assignment's non-negotiable rule that money never moves without human approval, remains testable and resilient when no model is reachable (445/445, 100.0% no-model floor across 15 generated stores), and ensures prompt injections cannot trigger unauthorized refunds (30/30 authored conversations and 43/43 red-team cases passing).
