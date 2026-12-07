@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Basket Lane Staff Dashboard</title>
+  <link rel="stylesheet" href="/staff/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">Basket Lane Staff</div>
+      <nav class="nav" aria-label="Dashboard sections">
+        <button type="button" class="nav-btn active" data-view="conversations">Conversations</button>
+        <button type="button" class="nav-btn" data-view="approvals">Pending Approvals <span id="approvalCount" class="count">0</span></button>
+        <button type="button" class="nav-btn" data-view="handoffs">Handoff Queue <span id="handoffCount" class="count">0</span></button>
+      </nav>
+      <div class="sidebar-foot">
+        <a href="/customer" class="foot-link">Open Customer Chat</a>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="toolbar">
+        <h1 id="viewTitle">Conversations</h1>
+        <button id="refreshBtn" type="button" class="btn btn-secondary">Refresh</button>
+      </header>
+
+      <section id="view-conversations" class="view active">
+        <div class="split">
+          <div class="list-pane">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Latest message</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="convTableBody"></tbody>
+            </table>
+          </div>
+          <div id="convDetail" class="detail-pane">
+            <p class="muted">Select a conversation to inspect messages and its decision trace.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-approvals" class="view">
+        <div id="approvalsList" class="stack"></div>
+      </section>
+
+      <section id="view-handoffs" class="view">
+        <div id="handoffsList" class="stack"></div>
+      </section>
+    </main>
+  </div>
+  <script src="/staff/app.js"></script>
+</body>
+</html>
