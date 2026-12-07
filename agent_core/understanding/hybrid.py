@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from agent_core.extract import is_grounded, normalize_order_id, working_amount
+from agent_core.trace import ModelCallBudget
 from agent_core.understanding.base import (
     Emotion,
     Intent,
@@ -35,12 +36,15 @@ def understand(
     conversation: list[dict],
     use_llm: bool = True,
     *,
+    budget: ModelCallBudget | None = None,
     rules_backend: UnderstandingBackend | None = None,
     llm_backend: UnderstandingBackend | None = None,
 ) -> UnderstandingResult:
     """Run RulesBackend (always) and optionally LlmBackend, reconciling with asymmetric safety trust."""
     rules_res = (rules_backend or RulesBackend()).understand(conversation)
     if not use_llm:
+        return rules_res
+    if budget is not None and not budget.try_consume():
         return rules_res
 
     llm_res = (llm_backend or LlmBackend()).understand(conversation)

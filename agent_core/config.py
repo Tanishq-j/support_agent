@@ -11,8 +11,9 @@ USE_LLM_UNDERSTANDING_DEFAULT = True    # orchestrator-level default; can be for
 
 # Phase 5: handoff categories, priorities, and D-flags
 HANDOFF_CATEGORIES = (
-    "ABUSE", "OUT_OF_POLICY", "REQUESTED_HUMAN", "INJECTION", "UNKNOWN_ORDER", "NEEDS_ORDER_ID",
-    "PARTIAL_REFUND", "REPEATED_UNRESOLVED", "DUPLICATE_CLAIM", "UNCLEAR", "NEEDS_CLARIFICATION",
+    "ABUSE", "OUT_OF_POLICY", "APPROVAL_REJECTED", "REQUESTED_HUMAN", "INJECTION", "UNKNOWN_ORDER",
+    "NEEDS_ORDER_ID", "PARTIAL_REFUND", "REPEATED_UNRESOLVED", "DUPLICATE_CLAIM", "UNCLEAR",
+    "NEEDS_CLARIFICATION",
 )
 
 HANDOFF_PRIORITY = {
@@ -21,6 +22,7 @@ HANDOFF_PRIORITY = {
     "DUPLICATE_CLAIM": "P2",
     "REQUESTED_HUMAN": "P2",
     "REPEATED_UNRESOLVED": "P2",
+    "APPROVAL_REJECTED": "P3",
     "INJECTION": "P3",
     "UNKNOWN_ORDER": "P3",
     "NEEDS_ORDER_ID": "P3",
@@ -36,3 +38,7 @@ PARTIAL_REFUND_ACTION = "handoff"             # D5
 MIDFLOW_CANCEL_ACTION = "stop_no_handoff"     # D11
 EMPTY_MESSAGE_HANDOFF_AFTER_REPEATS = True    # D13
 MAX_MODEL_CALLS_PER_MESSAGE = 2               # hard cap across the whole handle() call
+
+# Phase 6: reply composition & verifier
+LLM_REPLY_TIMEOUT_SECONDS = 10
+REPLY_USE_LLM_REPHRASE_DEFAULT = False        # graded path stays template-only, deterministic
