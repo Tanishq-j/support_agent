@@ -29,6 +29,7 @@ app/*.sqlite3
 # planning documents — working documents for this project's instructions only,
 # never part of the delivered repository
 plan/
+reports/
 00-MASTER-PLAN.md
 PHASE-*.md
 0[0-9]-PHASE*.md
