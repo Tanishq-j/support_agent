@@ -261,7 +261,7 @@ pip install -r requirements-extras.txt
 
 * **Sarcasm detection:** Indirect sarcasm without profanity or anger markers remains a documented, measured limitation (`0/6` under `rules_only` in Round 3).
 
-* **Generic policy questions:** Questions like *"What is your return window?"* without an order ID currently route to `UNCLEAR`/handoff; they could be answered directly from `tools.policy`.
+* **Generic policy questions:** Questions like *"What is your return window?"* without an order ID currently route to `UNCLEAR`/handoff (it can be answered through standard information we have); they could be answered directly from `tools.policy`.
 
 * **Broader Hinglish/Hindi coverage:** Expanding colloquial phrasing and mixed-script edge cases beyond the current floor keywords and word-number dictionary.
 
