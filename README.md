@@ -120,7 +120,7 @@ We benchmarked all **6** backend combinations on **92** fresh, non-overlapping s
 
 ## How to Run It
 
-### 1. Core Setup & Tests (Graded Path — No Extra Packages Needed)
+### 1. Base Setup (Required Once)
 
 ```bash
 git clone https://github.com/Tanishq-j/support_agent.git
@@ -130,15 +130,56 @@ python -m venv venv
 # Windows PowerShell: .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python data/generate.py --me your.email@example.com
+```
+
+### 2. Running Without an LLM Model (Offline / Deterministic Rules Floor)
+
+No model server or API key is needed. When no LLM is reachable, `LlmBackend` fails closed (`None`) and `hybrid.py` automatically falls back to `RulesBackend` (`rules_only`):
+
+```bash
 python -m pytest -q
 ```
 
-- **No LLM / offline ready:** When no model server is reachable, the understanding layer automatically falls back from `rules_llm` to `rules_only`.
-- **With a live local model (optional):** Install [Ollama](https://ollama.com), run `ollama serve` and `ollama pull qwen2.5:7b`, then run `python -m pytest -q` (all `251` tests run with `0` skipped).
+- All deterministic, policy, extraction, red-team, and no-model tests pass (`242 passed, 8 skipped` in a clean `requirements.txt`-only environment; the skipped tests are the optional live-Ollama and optional Laya tests).
+- Policy enforcement and safety invariants (`0` unapproved refunds / cross-customer leaks) remain identical.
 
-### 2. Optional Demo UI (`app/` — Customer Chat + Staff Approval Dashboard)
+### 3. Running With a Local LLM Model (Ollama)
 
-Isolated from the graded `support/agent.py` path, built with Python's stdlib `ThreadingHTTPServer` and SQLite:
+Install [Ollama](https://ollama.com), start the local server, pull `qwen2.5:7b` (the default `LLM_MODEL` in `llm.py`), and run the full suite:
+
+```bash
+ollama serve
+ollama pull qwen2.5:7b
+python -m pytest -q
+```
+
+- With Ollama running on `http://localhost:11434/v1` (no API key needed; `llm.py` defaults `LLM_API_KEY` to `"ollama"`), all **`251` tests** run and pass (`0` skipped).
+
+### 4. Running With an API Key (OpenAI-Compatible Cloud or Grader Model)
+
+To run against any OpenAI-compatible endpoint (such as Azure for Students, OpenAI, Groq, or the grader's evaluation model), set `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` before running `pytest` or `app.api`:
+
+**Linux / macOS:**
+```bash
+export LLM_BASE_URL="https://your-endpoint.example.com/v1"
+export LLM_MODEL="your-model-name"
+export LLM_API_KEY="your-api-key"
+python -m pytest -q
+```
+
+**Windows PowerShell:**
+```powershell
+$env:LLM_BASE_URL = "https://your-endpoint.example.com/v1"
+$env:LLM_MODEL    = "your-model-name"
+$env:LLM_API_KEY  = "your-api-key"
+python -m pytest -q
+```
+
+> **Security note:** Never commit `LLM_API_KEY` or `.env` to Git (`.env` is already listed in `.gitignore`).
+
+### 5. Optional Demo UI (`app/` — Customer Chat + Staff Approval Dashboard)
+
+Isolated from the graded `support/agent.py` path, built with Python's stdlib `ThreadingHTTPServer` and SQLite. Works in any of the three modes above (offline, local Ollama, or API-key endpoint):
 
 ```bash
 python -m app.api
@@ -146,7 +187,7 @@ python -m app.api
 
 Open **`http://127.0.0.1:8000/customer/`** (pre-filled with a customer email and order ID from your generated `data/orders.json`) and **`http://127.0.0.1:8000/staff/`** (live pending refund approvals, enriched handoff tickets showing the triggering customer chat input, and per-turn decision traces). Do not open the HTML files directly via `file:///` without `python -m app.api` running.
 
-### 3. Optional Laya Reproduction
+### 6. Optional Laya Reproduction
 
 ```bash
 pip install -r requirements-extras.txt
