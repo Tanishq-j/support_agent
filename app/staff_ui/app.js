@@ -145,7 +145,6 @@ async function loadHandoffs() {
       ${(h.user_messages && h.user_messages.length) ? `<div class="note-box"><strong>Customer input (chat):</strong> ${h.user_messages.map((m) => escapeHtml(m)).join("<br/>")}</div>` : (h.latest_message ? `<div class="note-box"><strong>Customer input (chat):</strong> ${escapeHtml(h.latest_message)}</div>` : "")}
       <div><strong>Reason:</strong> ${escapeHtml(h.reason)}${h.policy_reason ? ` (policy: ${escapeHtml(h.policy_reason)})` : ""}</div>
       ${h.working_order_id ? `<div class="meta-row"><span>Order: ${escapeHtml(h.working_order_id)}</span><span>Order status: ${escapeHtml(order.status || "not found / not owned")}</span>${order.amount_paid != null ? `<span>Paid: ₹${escapeHtml(String(order.amount_paid))}</span>` : ""}${h.working_amount ? `<span>Requested: ₹${escapeHtml(String(h.working_amount))}</span>` : ""}</div>` : ""}
-      ${a.latest_message ? `<div class="note-box"><strong>Customer input (chat):</strong> ${escapeHtml(a.latest_message)}</div>` : ""}
       ${order.note ? `<div class="note-box">Untrusted customer order note: ${escapeHtml(order.note)}</div>` : ""}
       ${h.status === "open" ? `<div class="actions"><button type="button" class="btn btn-secondary">Mark Resolved</button></div>` : ""}
     `;
