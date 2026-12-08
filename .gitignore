@@ -14,6 +14,7 @@ venv/
 
 # large/local evaluation artifacts (Phase 8) — not deliverables
 eval/generated/
+eval/seen_cases_manifest.json
 eval/*.jsonl
 eval/*.log
 

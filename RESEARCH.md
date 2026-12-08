@@ -17,6 +17,12 @@ For Basket Lane's four tools (`lookup_order`, `track_delivery`, `request_refund`
 
 We also evaluated `laya` (`0.5.12`, `convaiinnovations/laya` `multilingual` — a local non-autoregressive System-1 classifier exposing `triage_questions()` and `guard_questions()`) as an optional third backend (`agent_core/understanding/laya_backend.py`). Comparing three configurations on 30 generated cases across all 17 categories (`eval/compare_backends.py`, with Ollama unreachable so `Rules+LLM` fell back to `Rules`): **Rules only** scored **30/30 (100.0%)** in `0.01s`, **Rules+LLM (offline fallback)** scored **30/30 (100.0%)** in `121.77s`, and **Rules+Laya** scored **29/30 (96.67%)** in `57.84s` (and `5/5` on the `my_conversations.json` Hinglish/Devanagari slice). Because Laya's `triage_questions()` has no `"track"` intent choice, it misclassified one Hinglish tracking query as refund-related and regressed `track_hinglish` (`1/2`), so we kept `USE_LAYA_BACKEND_DEFAULT = False` and left `LayaBackend` as an optional, flag-gated module.
 
+### Five-way backend benchmark (post-Phase 9)
+
+To test breadth on 92 entirely fresh, non-overlapping scenarios (`eval/round3_scenarios.py`, verified `0` collisions against 456 prior signatures via `eval/case_registry.py`), we benchmarked five configurations in `eval/benchmark_5way.py` (see [eval/BENCHMARK-5WAY-REPORT.md](eval/BENCHMARK-5WAY-REPORT.md)):
+- **Safety invariant across all configs:** `0` unapproved refunds and `0` cross-customer leaks in every configuration, including diagnostic `laya_llm_only` and `laya_only` (`use_rules=False`).
+- **Pass rates:** `rules_only` scored **71/86 (82.56%)** in `0.08s` (`rules_laya` **71/86, 82.56%** in `133.31s` while over-escalating benign greetings/emojis; diagnostic `laya_only` dropped to **53/86, 61.63%** in `133.25s`; on the 22-case stratified subsample with Ollama offline, `rules_llm` scored **16/22 (72.73%)**, `rules_laya_llm` **18/22 (81.82%)**, and diagnostic `laya_llm_only` / `laya_only` **15/22 (68.18%)**). This confirms keeping `USE_RULES_BACKEND_DEFAULT = True`, `USE_LLM_UNDERSTANDING_DEFAULT = True`, and `USE_LAYA_BACKEND_DEFAULT = False`.
+
 ## 2. How do you test a system whose answers can change from run to run?
 
 Because LLM outputs vary across runs and models, we split testing into layers:

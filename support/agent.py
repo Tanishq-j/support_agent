@@ -65,6 +65,7 @@ def handle(conversation: list[dict], tools: ToolBox, approve: Callable[[dict], b
             conversation,
             use_llm=config.USE_LLM_UNDERSTANDING_DEFAULT,
             use_laya=config.USE_LAYA_BACKEND_DEFAULT,
+            use_rules=config.USE_RULES_BACKEND_DEFAULT,
             budget=budget,
         )
         order_id = extract.working_order_id(conversation)

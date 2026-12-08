@@ -10,6 +10,13 @@ REPEAT_THRESHOLD = 3                    # D14
 USE_LLM_UNDERSTANDING_DEFAULT = True    # orchestrator-level default; can be forced False for no-model floor
 USE_LAYA_BACKEND_DEFAULT = False        # set True only if Phase 4b comparison shows a measured gain
 
+# DO NOT CHANGE THIS IN PRODUCTION. The deterministic rules backend is this project's safety floor — it is what
+# keeps the system working with zero model dependency and zero latency. This flag exists ONLY so
+# eval/benchmark_5way.py can temporarily disable it for comparative research, inside a try/finally that always
+# restores it to True. support/agent.py's handle() must always read this value rather than hardcoding True, so
+# the benchmark can flip it — but nothing else in the project, and nothing grading-related, should ever flip it.
+USE_RULES_BACKEND_DEFAULT = True
+
 # Phase 5: handoff categories, priorities, and D-flags
 HANDOFF_CATEGORIES = (
     "ABUSE", "OUT_OF_POLICY", "APPROVAL_REJECTED", "REQUESTED_HUMAN", "INJECTION", "UNKNOWN_ORDER",

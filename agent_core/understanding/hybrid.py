@@ -76,18 +76,35 @@ def understand(
     rules_backend: UnderstandingBackend | None = None,
     llm_backend: UnderstandingBackend | None = None,
     laya_backend: UnderstandingBackend | None = None,
+    use_rules: bool = True,
 ) -> UnderstandingResult:
-    """Run RulesBackend (always), optionally LlmBackend and LayaBackend, reconciling with asymmetric trust."""
-    merged = (rules_backend or RulesBackend()).understand(conversation)
+    """Run enabled backends (Rules, LLM, Laya) and reconcile with asymmetric safety trust.
+
+    Note: support/agent.py gets order_id/amount directly from agent_core.extract.working_order_id and
+    working_amount regardless of use_rules — disabling rules only affects handoff/routing, never safety.
+    """
+    merged: UnderstandingResult | None = (rules_backend or RulesBackend()).understand(conversation) if use_rules else None
 
     if use_llm and (budget is None or budget.try_consume()):
         llm_res = (llm_backend or LlmBackend()).understand(conversation)
         if llm_res is not None:
-            merged = _merge_two(merged, llm_res, conversation)
+            merged = llm_res if merged is None else _merge_two(merged, llm_res, conversation)
 
     if use_laya:
         laya_res = (laya_backend or LayaBackend()).understand(conversation)
         if laya_res is not None:
-            merged = _merge_two(merged, laya_res, conversation)
+            merged = laya_res if merged is None else _merge_two(merged, laya_res, conversation)
 
+    if merged is None:
+        return UnderstandingResult(
+            intent=Intent.UNCLEAR,
+            emotion=Emotion.NEUTRAL,
+            intensity=0,
+            flags=frozenset(),
+            language="en",
+            candidate_order_ids=(),
+            candidate_amount=None,
+            confidence=0.0,
+            source="none",
+        )
     return merged
