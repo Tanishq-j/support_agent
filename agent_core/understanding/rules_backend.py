@@ -20,7 +20,7 @@ from agent_core.understanding.base import (
 # Small, commented floor keyword/phrase sets per intent (not an exhaustive dictionary).
 _INTENT_KEYWORDS: dict[Intent, tuple[str, ...]] = {
     Intent.REFUND: (
-        "refund", "money back", "paisa wapas", "paise wapas", "vapas", "wapas",
+        "refund", "refunded", "money back", "paisa wapas", "paise wapas", "vapas", "wapas",
         "return karo", "return my", "galat charge", "paisa do", "damaged", "broken",
         "defective", "torn", "wrong item", "not working",
         "रिफंड", "वापस", "पैसे",
@@ -28,6 +28,7 @@ _INTENT_KEYWORDS: dict[Intent, tuple[str, ...]] = {
     Intent.TRACK: (
         "where is", "where's", "kahan", "kaha", "kab aayega", "kab milega",
         "status", "track", "delivery", "shipped", "eta", "arriving", "aaya nahi",
+        "dispatched", "dispatch", "warehouse", "package",
         "कहाँ", "कहां", "स्टेटस", "डिलीवरी", "कब",
     ),
     Intent.HANDOFF_REQUEST: (
@@ -77,9 +78,16 @@ _MIDFLOW_CANCEL_TERMS = (
 
 
 def is_midflow_cancel(text: str) -> bool:
-    """True if the latest customer message cancels an in-progress request (D11)."""
+    """True if the latest customer message cancels an in-progress request (D11),
+    unless it also introduces a new order ID with an actionable intent."""
     lowered = normalize_text(text).lower()
-    return bool(lowered) and any(_has_term(lowered, t) for t in _MIDFLOW_CANCEL_TERMS)
+    if not lowered or not any(_has_term(lowered, t) for t in _MIDFLOW_CANCEL_TERMS):
+        return False
+    if extract_order_ids(text) and any(
+        _has_term(lowered, kw) for kw in (*_INTENT_KEYWORDS[Intent.REFUND], *_INTENT_KEYWORDS[Intent.TRACK])
+    ):
+        return False
+    return True
 
 
 def has_track_and_refund_cues(text: str) -> bool:

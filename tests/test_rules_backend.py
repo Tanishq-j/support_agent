@@ -18,6 +18,7 @@ BACKEND = RulesBackend()
     ("text", "expected_intent"),
     [
         ("Where is my order BL-10002?", Intent.TRACK),
+        ("Has BL-10002 been dispatched from the warehouse?", Intent.TRACK),
         ("Mera order BL-10002 kahan hai, kab aayega?", Intent.TRACK),
         ("Please refund order BL-10001, it is broken.", Intent.REFUND),
         ("Mera paisa wapas karo BL-10001 ke liye", Intent.REFUND),

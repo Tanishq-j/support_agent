@@ -120,11 +120,11 @@ def working_order_id(messages: list[dict]) -> str | None:
 
 
 def working_amount(messages: list[dict]) -> Decimal | None:
-    """Return the most recent amount mentioned in user turns, or None if none named."""
+    """Return the most recent amount mentioned in user turns (last amount in turn if multiple), or None."""
     for text in reversed(_user_texts(messages)):
         amounts = extract_amounts(text)
         if amounts:
-            return amounts[0]
+            return amounts[-1]
     return None
 
 

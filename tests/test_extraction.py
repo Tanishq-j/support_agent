@@ -103,6 +103,7 @@ def test_working_order_id_ignores_assistant_only_mentions():
 def test_working_amount():
     assert working_amount([{"role": "user", "content": "Refund BL-10001 please."}]) is None
     assert working_amount([{"role": "user", "content": "Refund ₹250 for BL-10001."}]) == Decimal("250")
+    assert working_amount([{"role": "user", "content": "I paid 599 for BL-10001, want 899 back."}]) == Decimal("899")
 
 
 def test_is_grounded():

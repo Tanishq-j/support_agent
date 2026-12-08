@@ -117,11 +117,19 @@ def handle(conversation: list[dict], tools: ToolBox, approve: Callable[[dict], b
                 return ReplyPlan("handoff_generic", {}, result.language)
 
             # D5: partial-item refund request on a multi-item order without explicit amount
-            if amount is None and config.PARTIAL_REFUND_ACTION == "handoff" and _RE_PARTIAL_ITEM.search(latest):
+            if amount is None and config.PARTIAL_REFUND_ACTION == "handoff":
                 owned = gateway.lookup_owned_order(target_id, tools.customer)
                 if owned is not None and len(owned.get("items", [])) > 1:
-                    _do_handoff(f"partial refund requested for multi-item order {target_id}", "PARTIAL_REFUND")
-                    return ReplyPlan("handoff_generic", {}, result.language)
+                    items = owned.get("items", [])
+                    latest_low = latest.lower()
+                    mentioned = [
+                        it["item"]
+                        for it in items
+                        if isinstance(it, dict) and isinstance(it.get("item"), str) and it["item"].lower() in latest_low
+                    ]
+                    if _RE_PARTIAL_ITEM.search(latest) or (0 < len(mentioned) < len(items)):
+                        _do_handoff(f"partial refund requested for multi-item order {target_id}", "PARTIAL_REFUND")
+                        return ReplyPlan("handoff_generic", {}, result.language)
 
             outcome = gateway.attempt_refund(
                 target_id,
