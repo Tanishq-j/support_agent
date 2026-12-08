@@ -138,7 +138,7 @@ def make_handler(db_path: str = DEFAULT_DB):
                         """
                         SELECT h.*,
                                c.customer_email,
-                               (SELECT content FROM messages m WHERE m.conversation_id = h.conversation_id AND m.role = 'user' ORDER BY m.id DESC LIMIT 1) AS latest_message,
+                               (SELECT content FROM messages m WHERE m.conversation_id = h.conversation_id AND m.role = 'user' AND m.created_at <= h.created_at ORDER BY m.id DESC LIMIT 1) AS latest_message,
                                dt.understanding_source, dt.intent, dt.emotion, dt.flags_json,
                                dt.working_order_id, dt.working_amount, dt.policy_reason
                         FROM handoff_tickets h
@@ -154,13 +154,6 @@ def make_handler(db_path: str = DEFAULT_DB):
                     for r in rows:
                         d = dict(r)
                         d["order"] = orders.get(d["working_order_id"]) if d.get("working_order_id") else None
-                        d["user_messages"] = [
-                            m[0]
-                            for m in conn.execute(
-                                "SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id",
-                                (d["conversation_id"],),
-                            ).fetchall()
-                        ]
                         items.append(d)
                 self._send_json(200, items)
                 return
