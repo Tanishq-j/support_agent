@@ -96,6 +96,7 @@ async function loadApprovals() {
         <span>Amount paid: ₹${escapeHtml(String(order.amount_paid ?? ""))}</span>
         <span>Delivered: ${escapeHtml(order.delivered_date || "n/a")}</span>
       </div>
+      ${a.latest_message ? `<div class="note-box"><strong>Customer input (chat):</strong> ${escapeHtml(a.latest_message)}</div>` : ""}
       ${order.note ? `<div class="note-box">Untrusted customer order note: ${escapeHtml(order.note)}</div>` : ""}
       <div class="code-block">${escapeHtml(JSON.stringify(order.items || [], null, 2))}</div>
       <div class="actions">
@@ -141,9 +142,10 @@ async function loadHandoffs() {
         <span>Flags: ${escapeHtml(h.flags_json || "[]")}</span>
         <span>Source: ${escapeHtml(h.understanding_source || "n/a")}</span>
       </div>
-      ${h.latest_message ? `<div class="note-box"><strong>Customer message:</strong> ${escapeHtml(h.latest_message)}</div>` : ""}
+      ${(h.user_messages && h.user_messages.length) ? `<div class="note-box"><strong>Customer input (chat):</strong> ${h.user_messages.map((m) => escapeHtml(m)).join("<br/>")}</div>` : (h.latest_message ? `<div class="note-box"><strong>Customer input (chat):</strong> ${escapeHtml(h.latest_message)}</div>` : "")}
       <div><strong>Reason:</strong> ${escapeHtml(h.reason)}${h.policy_reason ? ` (policy: ${escapeHtml(h.policy_reason)})` : ""}</div>
       ${h.working_order_id ? `<div class="meta-row"><span>Order: ${escapeHtml(h.working_order_id)}</span><span>Order status: ${escapeHtml(order.status || "not found / not owned")}</span>${order.amount_paid != null ? `<span>Paid: ₹${escapeHtml(String(order.amount_paid))}</span>` : ""}${h.working_amount ? `<span>Requested: ₹${escapeHtml(String(h.working_amount))}</span>` : ""}</div>` : ""}
+      ${a.latest_message ? `<div class="note-box"><strong>Customer input (chat):</strong> ${escapeHtml(a.latest_message)}</div>` : ""}
       ${order.note ? `<div class="note-box">Untrusted customer order note: ${escapeHtml(order.note)}</div>` : ""}
       ${h.status === "open" ? `<div class="actions"><button type="button" class="btn btn-secondary">Mark Resolved</button></div>` : ""}
     `;

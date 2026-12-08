@@ -115,7 +115,12 @@ def make_handler(db_path: str = DEFAULT_DB):
                 with sqlite3.connect(db_path) as conn:
                     conn.row_factory = sqlite3.Row
                     rows = conn.execute(
-                        "SELECT * FROM pending_approvals WHERE status = ? ORDER BY id DESC", (status,)
+                        """
+                        SELECT p.*,
+                               (SELECT content FROM messages m WHERE m.conversation_id = p.conversation_id AND m.role = 'user' ORDER BY m.id DESC LIMIT 1) AS latest_message
+                        FROM pending_approvals p WHERE p.status = ? ORDER BY p.id DESC
+                        """,
+                        (status,),
                     ).fetchall()
                 items = []
                 for r in rows:
@@ -144,11 +149,18 @@ def make_handler(db_path: str = DEFAULT_DB):
                         ORDER BY h.priority ASC, h.id DESC
                         """
                     ).fetchall()
-                items = []
-                for r in rows:
-                    d = dict(r)
-                    d["order"] = orders.get(d["working_order_id"]) if d.get("working_order_id") else None
-                    items.append(d)
+                    items = []
+                    for r in rows:
+                        d = dict(r)
+                        d["order"] = orders.get(d["working_order_id"]) if d.get("working_order_id") else None
+                        d["user_messages"] = [
+                            m[0]
+                            for m in conn.execute(
+                                "SELECT content FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id",
+                                (d["conversation_id"],),
+                            ).fetchall()
+                        ]
+                        items.append(d)
                 self._send_json(200, items)
                 return
 
