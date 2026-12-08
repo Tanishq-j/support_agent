@@ -144,7 +144,7 @@ def make_handler(db_path: str = DEFAULT_DB):
                         FROM handoff_tickets h
                         LEFT JOIN conversations c ON c.id = h.conversation_id
                         LEFT JOIN decision_traces dt ON dt.id = (
-                            SELECT id FROM decision_traces t WHERE t.conversation_id = h.conversation_id ORDER BY t.id DESC LIMIT 1
+                            SELECT id FROM decision_traces t WHERE t.conversation_id = h.conversation_id ORDER BY (t.handoff_category = h.category) DESC, t.id DESC LIMIT 1
                         )
                         ORDER BY h.priority ASC, h.id DESC
                         """
