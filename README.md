@@ -123,5 +123,47 @@ clever code you can't explain.
 
 ## Your notes
 
-_Replace this with: how to run your agent (and which model, if any), what was hard, what you would improve, and how
-you used AI tools._
+### How to run it
+
+1. **Clone & install core dependencies (graded path — no extra packages required):**
+   ```bash
+   git clone https://github.com/Tanishq-j/support_agent.git
+   cd support_agent
+   python -m venv venv
+   # Linux/macOS: source venv/bin/activate
+   # Windows PowerShell: .\venv\Scripts\Activate.ps1
+   pip install -r requirements.txt
+   ```
+
+2. **Generate store data & run the full test suite:**
+   ```bash
+   python data/generate.py --me your.email@example.com
+   python -m pytest -q
+   ```
+   - **No LLM / offline ready:** An LLM (Ollama, `llm.py`'s default `qwen2.5:7b` at `http://localhost:11434/v1`) is optional. When no model server is reachable, the understanding layer automatically falls back from `rules_llm` to `rules_only` while keeping the deterministic policy and safety gateway identical.
+   - **With a live local model (optional):** Install [Ollama](https://ollama.com), run `ollama serve` and `ollama pull qwen2.5:7b`, then run `python -m pytest -q` (all `251` tests run with `0` skipped).
+   - **Custom OpenAI-compatible endpoint (grader model swap):** Set `LLM_BASE_URL`, `LLM_MODEL`, and `LLM_API_KEY` as documented in `llm.py`.
+
+3. **Optional demo UI (`app/` — customer chat + staff approval dashboard, isolated from graded `support/agent.py`):**
+   ```bash
+   python -m app.api
+   ```
+   Then open **`http://127.0.0.1:8000/customer/`** (Customer Chat, pre-filled with a customer email and order ID from your generated `data/orders.json`) and **`http://127.0.0.1:8000/staff/`** (Staff Dashboard for live refund approvals, handoff tickets, and decision traces). Do not open the HTML files directly as `file:///` without `python -m app.api` running, because the backend API serves `/api/*`.
+
+4. **Optional Laya benchmark reproduction:** Install `pip install -r requirements-extras.txt`. Laya stays disabled by default (`USE_LAYA_BACKEND_DEFAULT = False`) based on measured benchmark results in `RESEARCH.md`.
+
+### What was hard
+
+- Designing the **"open language, closed actions"** boundary so that swapping or removing the LLM (which the grader does) cannot break safety invariants or change policy outcomes.
+- Keeping the architecture honest about what is **closed** (pure-Python `agent_core/policy.py`, `agent_core/extract.py`, `agent_core/safety_gateway.py`, exhaustively unit-tested) versus **open** (swappable understanding backends in `agent_core/understanding/`).
+- Catching and fixing subtle edge cases surfaced by our 5-way benchmark—most notably the `working_amount` heuristic bug where `"Refund me 1000 ... I also paid 400 for a taxi"` picked the last number (`400`) instead of the refund-anchored amount (`1000`), resolved via proximity to `REFUND_AMOUNT_ANCHORS`.
+
+### What I would improve with more time
+
+- **Sarcasm detection:** Indirect sarcasm without profanity or anger markers remains a documented, measured limitation (`0/6` under `rules_only` in Round 3).
+- **Generic policy questions:** Questions like *"What is your return window?"* without an order ID currently route to `UNCLEAR`/handoff; they could be answered directly from `tools.policy` without needing an order lookup.
+- **Broader Hinglish/Hindi coverage:** Expanding colloquial phrasing and mixed-script edge cases beyond the current floor keywords and word-number dictionary.
+
+### Honest AI-use note
+
+This project used **Claude** for planning (a master plan and per-phase instruction files) and **Antigravity** to implement each phase against those instructions, with me reviewing each phase's progress report and test outputs before authorizing the next phase. All code, tests, safety invariants, and benchmark trade-offs were verified against real test runs in this repo.

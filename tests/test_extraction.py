@@ -9,6 +9,7 @@ from agent_core.extract import (
     find_correction_order_id,
     is_grounded,
     normalize_order_id,
+    parse_word_number,
     working_amount,
     working_order_id,
 )
@@ -104,6 +105,22 @@ def test_working_amount():
     assert working_amount([{"role": "user", "content": "Refund BL-10001 please."}]) is None
     assert working_amount([{"role": "user", "content": "Refund ₹250 for BL-10001."}]) == Decimal("250")
     assert working_amount([{"role": "user", "content": "I paid 599 for BL-10001, want 899 back."}]) == Decimal("899")
+    # Proximity to REFUND_AMOUNT_ANCHORS prefers 1000 over incidental 400 at the end.
+    assert working_amount([{"role": "user", "content": "Refund me 1000 for BL-30001, I also paid 400 for a taxi."}]) == Decimal("1000")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("refund five hundred ninety nine", Decimal("599")),
+        ("panch sau ninety nine wapas karo", Decimal("599")),
+        ("panch sau 99", Decimal("599")),
+        ("no numbers here", None),
+    ],
+)
+def test_parse_word_number(text, expected):
+    assert parse_word_number(text) == expected
+    assert extract_amounts(text) == ([] if expected is None else [expected])
 
 
 def test_is_grounded():

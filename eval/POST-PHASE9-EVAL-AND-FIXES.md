@@ -1,18 +1,12 @@
 # Post-Phase 9 Evaluation, Comparisons, and Hardening Fixes
 
-## 1. System-1 Decision Model Evaluation: Laya vs. Kev vs. Rules-Only
-
-### Kev (`jaredpalmer/kev-0.8b`) Investigation
-- **Architecture:** Frozen Qwen3.5-0.8B decoder + rank-16 LoRA adapter + pointer head, exposing a TypeSafe `/v1/systemone` API.
-- **Compatibility check:** `jaredpalmer/kev`'s `pyproject.toml` requires `Python >=3.12,<3.14`, `torch >=2.6,<2.9`, `numpy >=2.5.3`, and `peft >=0.21`, whereas this environment runs `Python 3.11.0`, `torch 2.9.1+cpu`, and `numpy 2.4.6` with no CUDA GPU. Additionally, `jaredpalmer/kev-0.8b` on Hugging Face is tagged `en` (English-only).
-- **Conclusion:** Blocked from running in the current Python 3.11 environment and unsuitable for the graded path (which only installs `requirements.txt` and uses `llm.py`).
+## 1. System-1 Decision Model Evaluation: Laya vs. Rules-Only
 
 ### Predefined English vs. Hinglish Comparison (`n=20` EN + `n=10` HI-LATN)
 | Configuration | English (`n=20`) | EN Time | Hinglish (`n=10`) | HI Time | Notes |
 |---|---|---|---|---|---|
-| **Rules only (no Laya / no Kev)** | **20/20 (100.0%)** | **0.01s** | **10/10 (100.0%)** | **0.02s** | Deterministic floor; zero external model dependencies |
+| **Rules only (no Laya)** | **20/20 (100.0%)** | **0.01s** | **10/10 (100.0%)** | **0.02s** | Deterministic floor; zero external model dependencies |
 | **Rules + Laya (`0.5.12` multilingual)** | **20/20 (100.0%)** | **44.98s** | **10/10 (100.0%)** | **14.44s** | ~1.4–2.2s/case on CPU; earlier regressed `1/2` on generated `track_hinglish` (`29/30`) |
-| **Rules + Kev (`jaredpalmer/kev-0.8b`)** | *Not run (blocked)* | — | *Not run (blocked)* | — | Requires Python `>=3.12,<3.14` and `torch <2.9` |
 
 ---
 

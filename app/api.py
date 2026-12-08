@@ -38,9 +38,24 @@ def make_handler(db_path: str = DEFAULT_DB):
             body = json.dumps(payload, default=str).encode("utf-8")
             self.send_response(code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def _redirect(self, location: str) -> None:
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.end_headers()
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.end_headers()
 
         def _read_json(self) -> dict:
             length = int(self.headers.get("Content-Length", "0"))
@@ -111,21 +126,59 @@ def make_handler(db_path: str = DEFAULT_DB):
                 return
 
             if path == "/api/handoffs":
+                orders = _orders_by_id()
                 with sqlite3.connect(db_path) as conn:
                     conn.row_factory = sqlite3.Row
                     rows = conn.execute(
-                        "SELECT * FROM handoff_tickets ORDER BY priority ASC, id DESC"
+                        """
+                        SELECT h.*,
+                               c.customer_email,
+                               (SELECT content FROM messages m WHERE m.conversation_id = h.conversation_id AND m.role = 'user' ORDER BY m.id DESC LIMIT 1) AS latest_message,
+                               dt.understanding_source, dt.intent, dt.emotion, dt.flags_json,
+                               dt.working_order_id, dt.working_amount, dt.policy_reason
+                        FROM handoff_tickets h
+                        LEFT JOIN conversations c ON c.id = h.conversation_id
+                        LEFT JOIN decision_traces dt ON dt.id = (
+                            SELECT id FROM decision_traces t WHERE t.conversation_id = h.conversation_id ORDER BY t.id DESC LIMIT 1
+                        )
+                        ORDER BY h.priority ASC, h.id DESC
+                        """
                     ).fetchall()
-                self._send_json(200, [dict(r) for r in rows])
+                items = []
+                for r in rows:
+                    d = dict(r)
+                    d["order"] = orders.get(d["working_order_id"]) if d.get("working_order_id") else None
+                    items.append(d)
+                self._send_json(200, items)
                 return
 
-            if path == "/" or path.startswith("/customer"):
-                rel = path.replace("/customer", "", 1).lstrip("/")
+            if path == "/api/demo-info":
+                orders = list(_orders_by_id().values())
+                first = orders[0] if orders else {}
+                self._send_json(
+                    200,
+                    {
+                        "customer_email": first.get("customer_email", ""),
+                        "sample_order_id": first.get("order_id", ""),
+                    },
+                )
+                return
+
+            if path in ("/", "/customer"):
+                self._redirect("/customer/")
+                return
+
+            if path.startswith("/customer/"):
+                rel = path.replace("/customer/", "", 1).lstrip("/")
                 self._serve_static("customer_ui", rel)
                 return
 
-            if path.startswith("/staff"):
-                rel = path.replace("/staff", "", 1).lstrip("/")
+            if path == "/staff":
+                self._redirect("/staff/")
+                return
+
+            if path.startswith("/staff/"):
+                rel = path.replace("/staff/", "", 1).lstrip("/")
                 self._serve_static("staff_ui", rel)
                 return
 

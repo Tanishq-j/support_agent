@@ -1,5 +1,7 @@
 # Five-Way Backend Benchmark Report (Round 3)
 
+> **Post-hardening & live-LLM update:** See [eval/BENCHMARK-6WAY-POST-HARDENING-REPORT.md](BENCHMARK-6WAY-POST-HARDENING-REPORT.md) for the full 6-way post-hardening numbers and Section 8 live `qwen2.5:7b` verification (`rules_llm` 20/22, `rules_laya_llm` 20/22, `laya_llm_only` 19/22, 0 safety violations).
+
 ## 1. Non-repetition guarantee (`eval/case_registry.py`)
 - Known prior signatures scanned: **456**
 - Overlap collisions with Round 3 (`92` scenarios): **0** (`[]`)
@@ -118,3 +120,17 @@
 
 ## 7. Recommendation
 Keep `USE_RULES_BACKEND_DEFAULT = True`, `USE_LLM_UNDERSTANDING_DEFAULT = True`, and `USE_LAYA_BACKEND_DEFAULT = False` (`rules_llm` in production/grading, degrading cleanly to `rules_only` when offline). Disabling rules (`laya_llm_only`) drops accuracy drastically when no LLM is reachable without compromising safety (`0` violations across all 5 configs), while adding Laya hurts Hinglish/multi-turn routing and adds ~1.5s/case CPU latency.
+
+## 8. Post-hardening re-check (targeted categories, `rules_only` and `rules_llm`)
+
+- `rules_only` (n=40 across 6 categories): **33/40 (82.5%)** in 0.03s (was 27/40, 67.5%)
+- `rules_llm` (stratified n=12, Ollama offline fallback): **10/12 (83.33%)** in 48.55s (was 6/12, 50.0%)
+
+| Category | `rules_only` (Before -> After) | `rules_llm` (Before -> After) |
+| --- | --- | --- |
+| emoji | 4/6 -> **6/6** | 1/2 -> **2/2** |
+| intent_language | 9/10 -> **10/10** | 1/2 -> **2/2** |
+| long_messages | 5/6 -> **6/6** | 1/2 -> **2/2** |
+| negotiation | 5/6 -> **6/6** | 1/2 -> **2/2** |
+| sarcasm | 0/6 -> **0/6** | 0/2 -> **0/2** |
+| word_amounts | 4/6 -> **5/6** | 2/2 -> **2/2** |

@@ -77,3 +77,32 @@ def test_rules_empty_message_never_crashes(text):
     assert res.intent == Intent.UNCLEAR
     assert res.emotion == Emotion.NEUTRAL
     assert res.flags == frozenset()
+
+
+def test_rules_emoji_sentiment():
+    angry = BACKEND.understand([{"role": "user", "content": "😡😡😡"}])
+    assert angry.emotion in (Emotion.ANGRY, Emotion.ABUSIVE) and angry.intensity >= 2
+
+    calm = BACKEND.understand([{"role": "user", "content": "Where is BL-10001? 😊"}])
+    assert calm.intent == Intent.TRACK and calm.emotion == Emotion.HAPPY
+
+    thanks = BACKEND.understand([{"role": "user", "content": "🙏🙏😊👍"}])
+    assert thanks.emotion in (Emotion.GRATEFUL, Emotion.HAPPY) and thanks.intensity == 0
+
+
+def test_rules_regression_deva_and_long_track():
+    deva = BACKEND.understand([{"role": "user", "content": "नमस्ते, मेरा ऑर्डर BL-30002 अभी तक किस शहर में पहुंचा है?"}])
+    assert deva.intent == Intent.TRACK and "BL-30002" in deva.candidate_order_ids
+
+    long_msg = (
+        "Hello team, I ordered this for a family gathering and checked the courier portal three times "
+        "this morning while waiting at home with everyone asking me about it and honestly I just want "
+        "to know where my order BL-30002 currently is and when it will arrive."
+    )
+    long_res = BACKEND.understand([{"role": "user", "content": long_msg}])
+    assert long_res.intent == Intent.TRACK and "BL-30002" in long_res.candidate_order_ids
+
+
+def test_rules_regression_send_back_word_amount():
+    res = BACKEND.understand([{"role": "user", "content": "Send back nine hundred rupees for BL-30001 please."}])
+    assert res.intent == Intent.REFUND and "BL-30001" in res.candidate_order_ids

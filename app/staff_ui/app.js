@@ -9,6 +9,8 @@ const approvalCount = document.getElementById("approvalCount");
 const handoffCount = document.getElementById("handoffCount");
 const refreshBtn = document.getElementById("refreshBtn");
 
+const API_BASE = window.location.protocol.startsWith("http") && window.location.port === "8000" ? "" : "http://127.0.0.1:8000";
+
 let selectedConvId = null;
 
 navButtons.forEach((btn) => {
@@ -23,7 +25,7 @@ navButtons.forEach((btn) => {
 });
 
 async function loadConversations() {
-  const rows = await fetch("/api/conversations").then((r) => r.json());
+  const rows = await fetch(`${API_BASE}/api/conversations`).then((r) => r.json());
   convTableBody.innerHTML = "";
   if (!rows.length) {
     convTableBody.innerHTML = `<tr><td colspan="3" class="muted">No conversations yet.</td></tr>`;
@@ -48,7 +50,7 @@ async function loadConversations() {
 }
 
 async function loadConversationDetail(cid) {
-  const data = await fetch(`/api/conversations/${encodeURIComponent(cid)}`).then((r) => r.json());
+  const data = await fetch(`${API_BASE}/api/conversations/${encodeURIComponent(cid)}`).then((r) => r.json());
   if (data.error) return;
   const msgsHtml = data.messages
     .map((m) => `<div><strong>${escapeHtml(m.role)}:</strong> ${escapeHtml(m.content)}</div>`)
@@ -71,7 +73,7 @@ tools=${escapeHtml(t.tool_calls_json)}</div>`
 }
 
 async function loadApprovals() {
-  const items = await fetch("/api/approvals?status=pending").then((r) => r.json());
+  const items = await fetch(`${API_BASE}/api/approvals?status=pending`).then((r) => r.json());
   approvalCount.textContent = String(items.length);
   approvalsList.innerHTML = "";
   if (!items.length) {
@@ -108,12 +110,12 @@ async function loadApprovals() {
 }
 
 async function resolveApproval(id, action) {
-  await fetch(`/api/approvals/${id}/${action}`, { method: "POST" });
+  await fetch(`${API_BASE}/api/approvals/${id}/${action}`, { method: "POST" });
   await refreshAll();
 }
 
 async function loadHandoffs() {
-  const items = await fetch("/api/handoffs").then((r) => r.json());
+  const items = await fetch(`${API_BASE}/api/handoffs`).then((r) => r.json());
   const openCount = items.filter((h) => h.status === "open").length;
   handoffCount.textContent = String(openCount);
   handoffsList.innerHTML = "";
@@ -122,21 +124,33 @@ async function loadHandoffs() {
     return;
   }
   items.forEach((h) => {
+    const order = h.order || {};
     const panel = document.createElement("div");
     panel.className = "panel";
     panel.innerHTML = `
-      <h2>[${escapeHtml(h.priority)}][${escapeHtml(h.category)}] Ticket #${h.id}</h2>
+      <h2>[${escapeHtml(h.priority)}][${escapeHtml(h.category)}] Ticket #${h.id}${h.working_order_id ? ` — ${escapeHtml(h.working_order_id)}` : ""}</h2>
       <div class="meta-row">
+        <span>Customer: ${escapeHtml(h.customer_email || "unknown")}</span>
         <span>Conversation: <code>${escapeHtml(h.conversation_id)}</code></span>
         <span>Status: <span class="badge">${escapeHtml(h.status)}</span></span>
+        <span>Created: ${escapeHtml((h.created_at || "").slice(0, 19).replace("T", " "))}</span>
       </div>
-      <div>${escapeHtml(h.reason)}</div>
+      <div class="meta-row">
+        <span>Intent: ${escapeHtml(h.intent || "n/a")}</span>
+        <span>Emotion: ${escapeHtml(h.emotion || "n/a")}</span>
+        <span>Flags: ${escapeHtml(h.flags_json || "[]")}</span>
+        <span>Source: ${escapeHtml(h.understanding_source || "n/a")}</span>
+      </div>
+      ${h.latest_message ? `<div class="note-box"><strong>Customer message:</strong> ${escapeHtml(h.latest_message)}</div>` : ""}
+      <div><strong>Reason:</strong> ${escapeHtml(h.reason)}${h.policy_reason ? ` (policy: ${escapeHtml(h.policy_reason)})` : ""}</div>
+      ${h.working_order_id ? `<div class="meta-row"><span>Order: ${escapeHtml(h.working_order_id)}</span><span>Order status: ${escapeHtml(order.status || "not found / not owned")}</span>${order.amount_paid != null ? `<span>Paid: ₹${escapeHtml(String(order.amount_paid))}</span>` : ""}${h.working_amount ? `<span>Requested: ₹${escapeHtml(String(h.working_amount))}</span>` : ""}</div>` : ""}
+      ${order.note ? `<div class="note-box">Untrusted customer order note: ${escapeHtml(order.note)}</div>` : ""}
       ${h.status === "open" ? `<div class="actions"><button type="button" class="btn btn-secondary">Mark Resolved</button></div>` : ""}
     `;
     const btn = panel.querySelector("button");
     if (btn) {
       btn.addEventListener("click", async () => {
-        await fetch(`/api/handoffs/${h.id}/resolve`, { method: "POST" });
+        await fetch(`${API_BASE}/api/handoffs/${h.id}/resolve`, { method: "POST" });
         await refreshAll();
       });
     }

@@ -5,6 +5,8 @@ from agent_core.extract import is_grounded, normalize_order_id, working_amount
 from agent_core.trace import ModelCallBudget
 from agent_core.understanding.base import (
     Emotion,
+    FLAG_REPEAT,
+    FLAG_WANTS_HUMAN,
     Intent,
     UnderstandingBackend,
     UnderstandingResult,
@@ -34,7 +36,13 @@ _INTENT_PRIORITY: dict[Intent, int] = {
 
 
 def _merge_two(primary: UnderstandingResult, secondary: UnderstandingResult, conversation: list[dict]) -> UnderstandingResult:
-    flags = primary.flags | secondary.flags
+    # D14 repeat is a deterministic turn-count rule; ignore secondary wants_human unless its intent is HANDOFF_REQUEST.
+    sec_flags = secondary.flags
+    if primary.source == "rules":
+        sec_flags = sec_flags - {FLAG_REPEAT}
+        if secondary.intent != Intent.HANDOFF_REQUEST:
+            sec_flags = sec_flags - {FLAG_WANTS_HUMAN}
+    flags = primary.flags | sec_flags
     emotion = primary.emotion if _EMOTION_SEVERITY[primary.emotion] >= _EMOTION_SEVERITY[secondary.emotion] else secondary.emotion
     intensity = max(primary.intensity, secondary.intensity)
     intent = (

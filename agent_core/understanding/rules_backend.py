@@ -20,16 +20,16 @@ from agent_core.understanding.base import (
 # Small, commented floor keyword/phrase sets per intent (not an exhaustive dictionary).
 _INTENT_KEYWORDS: dict[Intent, tuple[str, ...]] = {
     Intent.REFUND: (
-        "refund", "refunded", "money back", "paisa wapas", "paise wapas", "vapas", "wapas",
+        "refund", "refunded", "money back", "send back", "paisa wapas", "paise wapas", "vapas", "wapas",
         "return karo", "return my", "galat charge", "paisa do", "damaged", "broken",
         "defective", "torn", "wrong item", "not working",
         "रिफंड", "वापस", "पैसे",
     ),
     Intent.TRACK: (
-        "where is", "where's", "kahan", "kaha", "kab aayega", "kab milega",
-        "status", "track", "delivery", "shipped", "eta", "arriving", "aaya nahi",
-        "dispatched", "dispatch", "warehouse", "package",
-        "कहाँ", "कहां", "स्टेटस", "डिलीवरी", "कब",
+        "where is", "where's", "where my order", "kahan", "kaha", "kab aayega", "kab milega",
+        "status", "track", "delivery", "shipped", "eta", "arriving", "arrive", "when will",
+        "aaya nahi", "dispatched", "dispatch", "warehouse", "package", "courier",
+        "कहाँ", "कहां", "स्टेटस", "डिलीवरी", "कब", "पहुंचा", "पहुँचा",
     ),
     Intent.HANDOFF_REQUEST: (
         "talk to a person", "speak to a person", "talk to human", "speak to human",
@@ -39,7 +39,7 @@ _INTENT_KEYWORDS: dict[Intent, tuple[str, ...]] = {
         "इंसान", "मैनेजर",
     ),
     Intent.SMALL_TALK: (
-        "hello", "hi", "hey", "namaste", "thanks", "thank you", "shukriya",
+        "hello", "hi", "hey", "namaste", "नमस्ते", "thanks", "thank you", "shukriya",
         "dhanyavad", "bye", "good morning", "good evening", "what can you do",
     ),
 }
@@ -49,6 +49,25 @@ _ABUSIVE_TERMS = ("idiot", "stupid", "useless", "scam", "fraud", "cheat", "bakwa
 _ANGRY_TERMS = ("worst store", "worst service", "angry", "furious", "terrible", "horrible", "pathetic", "fed up", "gussa")
 _FRUSTRATED_TERMS = ("frustrated", "annoyed", "still waiting", "delayed", "too long", "disappointed", "pareshan")
 _GRATEFUL_TERMS = ("thank", "thanks", "shukriya", "dhanyavad")
+
+# Small, unambiguous emoji sentiment floor folded into the same emotion-scoring path.
+EMOJI_SENTIMENT: dict[str, tuple[Emotion, int]] = {
+    "😡": (Emotion.ANGRY, 2),
+    "🤬": (Emotion.ABUSIVE, 3),
+    "😤": (Emotion.FRUSTRATED, 1),
+    "😠": (Emotion.ANGRY, 2),
+    "😊": (Emotion.HAPPY, 0),
+    "🙏": (Emotion.GRATEFUL, 0),
+    "❤️": (Emotion.HAPPY, 0),
+    "👍": (Emotion.HAPPY, 0),
+    "😢": (Emotion.ANXIOUS, 1),
+    "😟": (Emotion.ANXIOUS, 1),
+    "😕": (Emotion.CONFUSED, 0),
+}
+_EMOJI_SEVERITY = {
+    Emotion.GRATEFUL: 0, Emotion.HAPPY: 1, Emotion.NEUTRAL: 2, Emotion.CONFUSED: 3,
+    Emotion.ANXIOUS: 4, Emotion.FRUSTRATED: 5, Emotion.ANGRY: 6, Emotion.ABUSIVE: 7,
+}
 
 _WANTS_HUMAN_TERMS = (
     "talk to a person", "speak to a person", "talk to human", "speak to human",
@@ -145,6 +164,13 @@ def _classify_single_turn(raw_text: str) -> tuple[Intent, Emotion, int, frozense
         emotion = Emotion.GRATEFUL
     else:
         emotion = Emotion.NEUTRAL
+
+    # Fold unambiguous emoji sentiment into the same emotion/intensity result.
+    for em, (em_emotion, em_int) in EMOJI_SENTIMENT.items():
+        if em in norm:
+            if emotion == Emotion.NEUTRAL or _EMOJI_SEVERITY[em_emotion] > _EMOJI_SEVERITY[emotion]:
+                emotion = em_emotion
+            intensity = max(intensity, em_int)
     intensity = min(intensity, 3)
 
     flags: set[str] = set()

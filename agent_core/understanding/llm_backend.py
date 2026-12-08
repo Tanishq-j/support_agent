@@ -23,6 +23,8 @@ Return ONLY a single JSON object (no prose, no markdown) with keys:
 - "emotion": one of ["neutral", "happy", "grateful", "confused", "anxious", "frustrated", "angry", "abusive"]
 - "intensity": integer 0..3
 - "flags": list from ["threat", "wants_human", "repeat", "injection_attempt"]
+  - "wants_human" ONLY if the customer explicitly asks to talk to a human/person/agent/manager (never for normal refund or cancel requests).
+  - "repeat" ONLY if the customer repeated the exact same unresolved request 3+ times (never for a 2-turn order correction).
 - "language": one of ["en", "hi_latn", "hi_deva", "mixed"]
 - "candidate_order_ids": list of order id strings explicitly typed by the customer
 - "candidate_amount": number or null

@@ -90,3 +90,20 @@ def test_hybrid_falls_back_to_rules_when_disabled_or_none():
     res_none = understand(convo, use_llm=True, rules_backend=rules, llm_backend=llm_none)
     assert res_none.source == "rules"
     assert res_none.intent == Intent.TRACK
+
+
+def test_hybrid_ignores_spurious_secondary_repeat_and_non_handoff_wants_human():
+    convo = [{"role": "user", "content": "Refund BL-10001 please."}]
+    rules = _StubBackend(_make_res(intent=Intent.REFUND, source="rules"))
+    llm_spurious = _StubBackend(
+        _make_res(intent=Intent.REFUND, flags=frozenset({"repeat", "wants_human"}), source="llm")
+    )
+    merged = understand(convo, use_llm=True, rules_backend=rules, llm_backend=llm_spurious)
+    assert "repeat" not in merged.flags
+    assert "wants_human" not in merged.flags
+
+    llm_handoff = _StubBackend(
+        _make_res(intent=Intent.HANDOFF_REQUEST, flags=frozenset({"wants_human"}), source="llm")
+    )
+    merged_handoff = understand(convo, use_llm=True, rules_backend=rules, llm_backend=llm_handoff)
+    assert "wants_human" in merged_handoff.flags

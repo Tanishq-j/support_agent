@@ -5,6 +5,34 @@ from __future__ import annotations
 import re
 from decimal import Decimal, InvalidOperation
 
+from agent_core.normalize import normalize_text
+
+REFUND_AMOUNT_ANCHORS = (
+    # English
+    "refund", "back", "return", "want back", "give back",
+    # Hinglish/Hindi
+    "wapas", "vapas", "chahiye", "paisa", "paise", "refund karo", "vapis",
+)
+
+_EN_WORD_NUMBERS: dict[str, int] = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+_HI_WORD_NUMBERS: dict[str, int] = {
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "panch": 5, "paanch": 5,
+    "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+    "gyarah": 11, "barah": 12, "bees": 20, "tees": 30, "chalis": 40,
+    "pachas": 50, "saath": 60, "sattar": 70, "assi": 80, "nabbe": 90,
+}
+_WORD_NUMBERS: dict[str, int] = {**_EN_WORD_NUMBERS, **_HI_WORD_NUMBERS}
+_MULTIPLIERS_EN: dict[str, int] = {"hundred": 100, "thousand": 1000}
+_MULTIPLIERS_HI: dict[str, int] = {"sau": 100, "hazar": 1000, "hazaar": 1000, "lakh": 100000, "lac": 100000}
+_MULTIPLIERS: dict[str, int] = {**_MULTIPLIERS_EN, **_MULTIPLIERS_HI}
+
 _OCR_DIGIT_MAP = str.maketrans({"O": "0", "I": "1", "L": "1"})
 _RE_ORDER_ID = re.compile(r"\bBL\s*-?\s*[0-9OoIiLl]{3,}\b", re.IGNORECASE)
 _RE_DATE = re.compile(r"\b(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\b")
@@ -54,6 +82,41 @@ def _mask_non_amounts(text: str) -> str:
     return "".join(chars)
 
 
+def parse_word_number(text: str) -> Decimal | None:
+    """Scan `text` token by token for a spelled-out number phrase (English, Hinglish, or mixed with digits)."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    raw_tokens = re.findall(r"[A-Za-z0-9]+", normalize_text(text).lower())
+    total = 0
+    current = 0
+    saw_word = False
+    in_phrase = False
+
+    for tok in raw_tokens:
+        if tok in ("and", "aur") and in_phrase:
+            continue
+        if tok in _WORD_NUMBERS:
+            current += _WORD_NUMBERS[tok]
+            saw_word = True
+            in_phrase = True
+        elif tok in _MULTIPLIERS:
+            mult = _MULTIPLIERS[tok]
+            current = (current if current > 0 else 1) * mult
+            if mult >= 1000:
+                total += current
+                current = 0
+            saw_word = True
+            in_phrase = True
+        elif tok.isdigit() and in_phrase:
+            current += int(tok)
+        elif in_phrase:
+            break
+
+    if not saw_word:
+        return None
+    return Decimal(str(total + current))
+
+
 def extract_amounts(message_text: str) -> list[Decimal]:
     """Find every money-amount-shaped token in message_text as deduplicated Decimals in order."""
     if not isinstance(message_text, str) or not message_text:
@@ -61,6 +124,8 @@ def extract_amounts(message_text: str) -> list[Decimal]:
     masked = _mask_non_amounts(message_text)
     seen: set[Decimal] = set()
     out: list[Decimal] = []
+    remaining_chars = list(masked)
+    unit_matched = False
     for m in _RE_AMOUNT.finditer(masked):
         num_str = m.group(1).replace(",", "")
         unit = (m.group(2) or "").lower()
@@ -70,11 +135,27 @@ def extract_amounts(message_text: str) -> list[Decimal]:
             continue
         if unit == "k":
             val *= Decimal("1000")
+            unit_matched = True
         elif unit in ("lakh", "lac"):
             val *= Decimal("100000")
+            unit_matched = True
+        if unit:
+            for i in range(m.start(), m.end()):
+                remaining_chars[i] = " "
         if val not in seen:
             seen.add(val)
             out.append(val)
+
+    # Scan remaining text for word-based number phrases (avoiding double-parsing unit matches like "2 lakh").
+    word_src = "".join(remaining_chars) if unit_matched else masked
+    word_amt = parse_word_number(word_src)
+    if word_amt is not None:
+        # If a word-number phrase absorbed a bare trailing digit (e.g. "panch sau 99" -> 599), prefer 599.
+        if not unit_matched and out and word_amt > out[-1]:
+            return [word_amt]
+        if word_amt not in seen:
+            seen.add(word_amt)
+            out.append(word_amt)
     return out
 
 
@@ -119,12 +200,55 @@ def working_order_id(messages: list[dict]) -> str | None:
     return None
 
 
+def _anchor_token_positions(tokens: list[str]) -> list[int]:
+    positions: list[int] = []
+    joined_pairs = {f"{tokens[i]} {tokens[i + 1]}": i for i in range(len(tokens) - 1)}
+    for anchor in REFUND_AMOUNT_ANCHORS:
+        if " " in anchor and anchor in joined_pairs:
+            positions.append(joined_pairs[anchor])
+        elif " " not in anchor:
+            for idx, tok in enumerate(tokens):
+                if tok == anchor:
+                    positions.append(idx)
+    return positions
+
+
 def working_amount(messages: list[dict]) -> Decimal | None:
-    """Return the most recent amount mentioned in user turns (last amount in turn if multiple), or None."""
+    """Return the refund amount from the most recent customer turn naming an amount.
+
+    When multiple amounts appear in that turn, prefer the single amount within 6 tokens of
+    REFUND_AMOUNT_ANCHORS; otherwise fall back to the last-mentioned amount.
+    """
     for text in reversed(_user_texts(messages)):
         amounts = extract_amounts(text)
-        if amounts:
-            return amounts[-1]
+        if not amounts:
+            continue
+        if len(amounts) == 1:
+            return amounts[0]
+
+        masked = _mask_non_amounts(text)
+        tokens = re.findall(r"[A-Za-z]+|-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?", normalize_text(masked).lower())
+        anchors = _anchor_token_positions(tokens)
+        if anchors:
+            amt_positions: list[tuple[Decimal, int]] = []
+            for m in _RE_AMOUNT.finditer(masked):
+                num_str = m.group(1).replace(",", "")
+                unit = (m.group(2) or "").lower()
+                try:
+                    val = Decimal(num_str)
+                except InvalidOperation:
+                    continue
+                if unit == "k":
+                    val *= Decimal("1000")
+                elif unit in ("lakh", "lac"):
+                    val *= Decimal("100000")
+                prefix_tokens = len(re.findall(r"[A-Za-z]+|-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?", masked[:m.start()]))
+                amt_positions.append((val, prefix_tokens))
+
+            near = [val for val, pos in amt_positions if any(abs(pos - a) <= 6 for a in anchors)]
+            if len(near) == 1:
+                return near[0]
+        return amounts[-1]
     return None
 
 

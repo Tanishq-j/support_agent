@@ -245,6 +245,7 @@ def write_benchmark_report(
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--slow-per-cat", type=int, default=2, help="Stratified subsample size per category for slow LLM configs (0 = full corpus)")
+    ap.add_argument("--out", default="eval/BENCHMARK-5WAY-REPORT.md")
     args = ap.parse_args()
 
     known = load_known_case_signatures()
@@ -255,5 +256,5 @@ if __name__ == "__main__":
 
     safety = run_safety_reverification(scenarios)
     results = run_all_configs(scenarios, slow_per_cat=args.slow_per_cat or None)
-    write_benchmark_report(len(known), collisions, safety, results)
-    print("Wrote eval/BENCHMARK-5WAY-REPORT.md")
+    write_benchmark_report(len(known), collisions, safety, results, out_path=args.out)
+    print(f"Wrote {args.out}")

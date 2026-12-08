@@ -6,7 +6,21 @@ const sendBtn = document.getElementById("sendBtn");
 const emailInput = document.getElementById("customerEmail");
 const newChatBtn = document.getElementById("newChatBtn");
 
+const API_BASE = window.location.protocol.startsWith("http") && window.location.port === "8000" ? "" : "http://127.0.0.1:8000";
+
 let conversationId = "conv-" + Math.random().toString(36).slice(2, 10);
+
+fetch(`${API_BASE}/api/demo-info`)
+  .then((r) => (r.ok ? r.json() : null))
+  .then((info) => {
+    if (!info) return;
+    if (info.customer_email) emailInput.value = info.customer_email;
+    if (info.sample_order_id && emptyState) {
+      const code = emptyState.querySelector("code");
+      if (code) code.textContent = `Where is my order ${info.sample_order_id}?`;
+    }
+  })
+  .catch(() => {});
 
 function appendMessage(role, text, isPending = false) {
   if (emptyState) emptyState.style.display = "none";
@@ -55,7 +69,7 @@ chatForm.addEventListener("submit", async (e) => {
   );
 
   try {
-    const resp = await fetch("/api/message", {
+    const resp = await fetch(`${API_BASE}/api/message`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
